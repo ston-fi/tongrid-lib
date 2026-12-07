@@ -30,7 +30,7 @@ hex.workspace = true
 
 
 [dev-dependencies]
-tongrid_tda = { path = ".", version = "0.2.0", features = ["test-support"] }
+tongrid_tda = { path = ".", version = "0.2.1", features = ["test-support"] }
 tongrid_ton.workspace = true
 tokio-test.workspace = true
 tongrid_test_utils.workspace = true
