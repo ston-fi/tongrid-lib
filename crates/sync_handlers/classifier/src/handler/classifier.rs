@@ -105,7 +105,7 @@ impl<'a> Classifier<'a> {
 
         let mut stack = TVMStack::default();
         let owner_address = TonAddress::ZERO;
-        stack.push_cell_slice(owner_address.to_cell()?);
+        stack.push_cell_slice(owner_address.to_msg_address_int().to_cell()?);
         let stack_boc = stack.to_boc()?;
 
         let can_call_wallet_address = self
