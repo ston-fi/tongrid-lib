@@ -88,6 +88,10 @@ internal address, including `0:0`, rather than serializing the zero owner as
 The classifier's `get_wallet_address` probe likewise uses an explicit internal
 zero address.
 
+Both jetton sync and resync retry validation of cached rejected wallets whose
+owner is `0:0`. Other cached rejections remain skipped. A zero-owner wallet must
+still pass the normal master-derived address check before balances are indexed.
+
 ## One-process demo
 
 The [sync demo](../../examples/tongrid-sync-demo/README.md)

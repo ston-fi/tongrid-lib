@@ -157,7 +157,7 @@ impl JettonHandler {
         }
 
         if let Some(wallet) = self.tda.db().jetton_wallet().get_opt(&address).await? {
-            if !wallet.is_legit {
+            if !wallet.is_legit && wallet.owner_address != TonAddress::ZERO.to_string() {
                 return Ok(None);
             }
         };
