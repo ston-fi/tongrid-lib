@@ -239,6 +239,16 @@ impl JettonHandler {
             owner_address: wallet_data.owner.to_string(),
             mc_seqno,
         };
+
+        // temporary workaround to update incorrect data for TonAddress::ZERO owners
+        if is_legit && wallet_data.owner == TonAddress::ZERO {
+            // is_legit is part of the primary key; inserting true cannot replace false.
+            self.tda
+                .db()
+                .jetton_wallet()
+                .delete_rejected(&db_jetton_wallet.wallet_address)
+                .await?;
+        }
         self.tda
             .db()
             .jetton_wallet()

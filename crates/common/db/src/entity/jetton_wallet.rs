@@ -50,6 +50,20 @@ impl<'a> JettonWalletMapper<'a> {
             .map_err(anyhow::Error::from)
     }
 
+    /// Removes rejected rows for a wallet without touching legitimate rows.
+    /// Call only after validation succeeds, before inserting the legitimate row.
+    #[named]
+    pub async fn delete_rejected(self, wallet_address: &str) -> anyhow::Result<()> {
+        let query_str = format!(
+            "DELETE FROM {} WHERE wallet_address = ? AND is_legit = false",
+            Self::TABLE_NAME
+        );
+        self.scylla()
+            .delete(query_str, (wallet_address,), function_name!())
+            .await
+            .map_err(anyhow::Error::from)
+    }
+
     pub async fn insert_many(self, wallets: &[DBJettonWallet]) -> anyhow::Result<()> {
         try_join_all(wallets.iter().map(|x| self.insert(x))).await?;
         Ok(())

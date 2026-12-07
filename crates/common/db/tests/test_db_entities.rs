@@ -797,3 +797,62 @@ fn mock_shard_account_from_tx_key(tx_key: &DBTxKey) -> DBAccount {
         ..Default::default()
     }
 }
+
+#[ignore = "requires explicitly provisioned disposable loopback Scylla"]
+#[tokio::test]
+async fn test_jetton_wallet_rejection_recovery() -> anyhow::Result<()> {
+    let (env, db) = init_test_db().await?;
+    let mapper = db.jetton_wallet();
+    let rejected = DBJettonWallet {
+        wallet_address: "recovered-wallet".into(),
+        is_legit: false,
+        master_address: "master".into(),
+        owner_address: ton::ton_core::types::TonAddress::ZERO.to_string(),
+        mc_seqno: 1,
+    };
+    let other = DBJettonWallet {
+        wallet_address: "other-wallet".into(),
+        ..rejected.clone()
+    };
+    mapper
+        .insert_many(&[rejected.clone(), other.clone()])
+        .await?;
+    mapper.delete_rejected(&rejected.wallet_address).await?;
+    assert_eq!(mapper.get_opt(&rejected.wallet_address).await?, None);
+
+    // Retry after interruption between deletion and insertion.
+    mapper.delete_rejected(&rejected.wallet_address).await?;
+    let recovered = DBJettonWallet {
+        is_legit: true,
+        ..rejected.clone()
+    };
+    mapper.insert(&recovered).await?;
+    assert_eq!(
+        mapper.get_opt(&recovered.wallet_address).await?,
+        Some(recovered.clone())
+    );
+
+    // Also remove a stale rejection when the legitimate row already exists.
+    mapper.insert(&rejected).await?;
+    mapper.delete_rejected(&rejected.wallet_address).await?;
+    assert_eq!(
+        mapper.get_opt(&recovered.wallet_address).await?,
+        Some(recovered.clone())
+    );
+    assert_eq!(mapper.get_opt(&other.wallet_address).await?, Some(other));
+    assert_eq!(
+        mapper
+            .get_legit_by_owner_and_master(&recovered.owner_address, &recovered.master_address)
+            .await?,
+        Some(recovered.clone())
+    );
+    assert_eq!(
+        mapper
+            .get_legit_by_master(&recovered.master_address, None, None)
+            .await?,
+        vec![recovered]
+    );
+    drop(db);
+    env.cleanup().await?;
+    Ok(())
+}

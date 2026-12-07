@@ -91,6 +91,10 @@ zero address.
 Both jetton sync and resync retry validation of cached rejected wallets whose
 owner is `0:0`. Other cached rejections remain skipped. A zero-owner wallet must
 still pass the normal master-derived address check before balances are indexed.
+After successful zero-owner validation, rejected rows for that wallet are deleted
+before inserting the legitimate row: `is_legit` is part of the primary key.
+The deletion preserves legitimate rows and is safe to retry. If insertion fails,
+the missing rejection allows the next attempt to validate the wallet again.
 
 ## One-process demo
 
