@@ -28,12 +28,6 @@ CREATE TYPE IF NOT EXISTS tx_key (
 );
 
 
-CREATE TABLE IF NOT EXISTS sync_state (
-    id    text,
-    value text,
-    PRIMARY KEY ( id )
-) WITH compaction = {'class': 'LeveledCompactionStrategy'};
-
 CREATE TABLE IF NOT EXISTS block (
     mc_seqno        int,
     workchain       int,
