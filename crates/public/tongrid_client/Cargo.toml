@@ -17,7 +17,7 @@ ton.workspace = true
 tongrid_proto.workspace = true
 
 # External
-tonic.workspace = true
+tonic = { workspace = true, features = ["tls-ring", "tls-native-roots"] }
 tower.workspace = true
 thiserror.workspace = true
 log.workspace = true
@@ -25,6 +25,7 @@ tokio.workspace = true
 derive_setters.workspace = true
 
 [dev-dependencies]
+rcgen.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 anyhow.workspace = true
 tokio-test.workspace = true

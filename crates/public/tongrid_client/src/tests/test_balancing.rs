@@ -688,3 +688,58 @@ async fn test_queued_rpc_deadline_is_explicit() -> anyhow::Result<()> {
     cluster.shutdown().await;
     Ok(())
 }
+
+async fn spawn_tls_backend(
+    cert_pem: String,
+    key_pem: String,
+) -> anyhow::Result<(SocketAddr, oneshot::Sender<()>, JoinHandle<()>)> {
+    let listener = TcpListener::bind("127.0.0.1:0").await?;
+    let addr = listener.local_addr()?;
+    let (shutdown_tx, shutdown_rx) = oneshot::channel();
+    let tls = tonic::transport::ServerTlsConfig::new()
+        .identity(tonic::transport::Identity::from_pem(cert_pem, key_pem));
+    let server = tonic::transport::Server::builder()
+        .tls_config(tls)?
+        .add_service(SyncStatusGrpcServer::new(TestSyncStatusService));
+    let handle = tokio::spawn(async move {
+        let _ = server
+            .serve_with_incoming_shutdown(TcpListenerStream::new(listener), async {
+                let _ = shutdown_rx.await;
+            })
+            .await;
+    });
+    Ok((addr, shutdown_tx, handle))
+}
+
+#[tokio::test]
+async fn test_https_endpoint_connects_over_tls_and_verifies_host_name() -> anyhow::Result<()> {
+    let cert = rcgen::generate_simple_self_signed(vec!["localhost".to_string()])?;
+    let cert_pem = cert.cert.pem();
+    let (addr, shutdown_tx, handle) =
+        spawn_tls_backend(cert_pem.clone(), cert.signing_key.serialize_pem()).await?;
+
+    let builder = |url: &str| -> anyhow::Result<Builder> {
+        Ok(TongridClient::builder("test_tls")?
+            .with_tongrid_url(url.to_string())
+            .with_client_timeout_ms(5000)
+            .with_connections_refresh_interval(Duration::from_secs(3600))
+            .with_resolved_backend_addrs(vec![addr])
+            .with_tls_ca_pem(cert_pem.clone()))
+    };
+
+    // Dialled by IP, verified against the URL's host name.
+    let client = builder("https://localhost")?.build().await;
+    // The certificate is only valid for localhost.
+    let wrong_host = builder("https://tongrid.invalid")?.build().await;
+
+    let _ = shutdown_tx.send(());
+    let _ = tokio::time::timeout(Duration::from_secs(5), handle).await;
+
+    let client = client.context("https endpoint should connect over TLS")?;
+    assert_eq!(client.last_sync_status().full_synced_seqno, TEST_SEQNO);
+    assert!(
+        wrong_host.is_err(),
+        "a certificate for another host name must be rejected"
+    );
+    Ok(())
+}

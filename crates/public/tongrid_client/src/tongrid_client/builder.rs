@@ -23,7 +23,7 @@ use tongrid_proto::v3::tx_grpc_client::TxGrpcClient;
 use tongrid_proto::v3::{SyncStatus, SyncStatusResponse};
 use tonic::codegen::http::Uri;
 use tonic::transport::channel::Change;
-use tonic::transport::Endpoint;
+use tonic::transport::{ClientTlsConfig, Endpoint};
 
 const UPDATE_LOOP_SLEEP_IN_ERROR_MS: Duration = Duration::from_millis(200);
 const BALANCER_BUFFER_SIZE: usize = 128;
@@ -36,7 +36,9 @@ mod tests;
 #[setters(prefix = "with_", strip_option)]
 /// Client configuration. Set an endpoint explicitly before calling [`Self::build`].
 pub struct Builder {
-    /// Caller-owned HTTP endpoint; empty until configured, with no production fallback.
+    /// Caller-owned endpoint; empty until configured, with no production fallback.
+    /// `https://` connects over TLS and verifies the certificate against the URL's host
+    /// using the OS trust store; `http://` stays plaintext.
     pub tongrid_url: String,
     /// Largest decoded RPC response; defaults to 8 MiB.
     pub max_response_size_bytes: usize,
@@ -48,6 +50,8 @@ pub struct Builder {
     pub connections_refresh_interval: Duration,
     #[cfg(test)]
     pub resolved_backend_addrs: Option<Vec<SocketAddr>>,
+    #[cfg(test)]
+    pub tls_ca_pem: Option<String>,
     /// ASCII metadata value sent as `x-client-id` on all RPCs.
     pub client_id: String,
     /// Requests per second across all services and clones, with burst one. Defaults to 1000.
@@ -81,6 +85,8 @@ impl Builder {
             connections_refresh_interval: Duration::from_secs(60),
             #[cfg(test)]
             resolved_backend_addrs: None,
+            #[cfg(test)]
+            tls_ca_pem: None,
         }
     }
 
@@ -278,6 +284,9 @@ async fn resolve_endpoints(builder: &Builder) -> TongridApiResult<Vec<ResolvedEn
         )));
     }
 
+    // Each backend is dialled by IP, so TLS must verify against the URL's host name.
+    let tls_config = (scheme == "https").then(|| tls_config(builder, host));
+
     let mut endpoints = Vec::with_capacity(addrs.len());
     for addr in addrs {
         let endpoint_uri = format!("{scheme}://{addr}");
@@ -291,6 +300,15 @@ async fn resolve_endpoints(builder: &Builder) -> TongridApiResult<Vec<ResolvedEn
             .connect_timeout(Duration::from_millis(builder.client_timeout_ms))
             .timeout(Duration::from_millis(builder.client_timeout_ms))
             .concurrency_limit(builder.max_parallel_requests_per_backend);
+        let endpoint = match &tls_config {
+            Some(tls_config) => endpoint.tls_config(tls_config.clone()).map_err(|err| {
+                TongridApiError::InvalidArguments(format!(
+                    "Invalid TLS configuration for '{}': {err}",
+                    builder.tongrid_url
+                ))
+            })?,
+            None => endpoint,
+        };
 
         endpoints.push(ResolvedEndpoint {
             key: addr.to_string(),
@@ -299,6 +317,20 @@ async fn resolve_endpoints(builder: &Builder) -> TongridApiResult<Vec<ResolvedEn
     }
 
     Ok(endpoints)
+}
+
+fn tls_config(builder: &Builder, host: &str) -> ClientTlsConfig {
+    let config = ClientTlsConfig::new()
+        .domain_name(host.trim_start_matches('[').trim_end_matches(']'))
+        .with_native_roots();
+    #[cfg(test)]
+    let config = match &builder.tls_ca_pem {
+        Some(pem) => config.ca_certificate(tonic::transport::Certificate::from_pem(pem)),
+        None => config,
+    };
+    #[cfg(not(test))]
+    let _ = builder;
+    config
 }
 
 async fn update_sync_status_loop(

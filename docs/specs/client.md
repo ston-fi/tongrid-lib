@@ -16,9 +16,12 @@ application aggregate schemas and deployment presets remain caller-owned. Librar
 
 The client is a lightweight Tokio consumer: `ton` 0.4 without `tonlibjson` or
 backend dev dependencies. Callers must set an endpoint explicitly; an omitted
-endpoint fails before DNS. Startup fetches a status, then owns two background
-tasks: status stream/reconnect and DNS refresh. The final client clone drop aborts
-both; retained generated RPC handles do not keep background workers alive.
+endpoint fails before DNS. `https://` endpoints use TLS (rustls with the `ring`
+provider and the OS trust store); each resolved backend is dialled by IP and its
+certificate is verified against the URL's host name. `http://` stays plaintext.
+Startup fetches a status, then owns two background tasks: status stream/reconnect
+and DNS refresh. The final client clone drop aborts both; retained generated RPC
+handles do not keep background workers alive.
 Status watches can coalesce updates. The OS resolver is not currently covered by
 the RPC timeout; transport and quota waits are bounded by `client_timeout_ms`.
 
