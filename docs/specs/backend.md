@@ -80,6 +80,18 @@ updates. BlocksProvider also owns and cancels its producer during failed or
 pending fetches; zero buffer/batch bounds return errors. Application sender implementations must omit credential-bearing endpoint URLs
 from errors returned to the library.
 
+## Jetton owner validation
+
+Jetton wallet derivation passes the owner to `get_wallet_address` as an explicit
+internal address, including `0:0`, rather than serializing the zero owner as
+`addr_none`. Legitimacy still requires the derived address to match the wallet.
+The classifier's `get_wallet_address` probe likewise uses an explicit internal
+zero address.
+
+Both jetton sync and resync retry validation of cached rejected wallets whose
+owner is `0:0`. Other cached rejections remain skipped. A zero-owner wallet must
+still pass the normal master-derived address check before balances are indexed.
+
 ## One-process demo
 
 The [sync demo](../../examples/tongrid-sync-demo/README.md)

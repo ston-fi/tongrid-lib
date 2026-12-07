@@ -4,7 +4,6 @@ use tongrid_db::util::bigint_from_i512;
 use anyhow::Result;
 use futures::future::try_join_all;
 use std::collections::HashMap;
-use std::str::FromStr;
 use std::time::Duration;
 use stonfi_distributed_sync::coordinator::TaskPriority;
 use stonfi_distributed_sync::task::EmptyTaskResult;
@@ -158,7 +157,7 @@ impl JettonHandler {
         }
 
         if let Some(wallet) = self.tda.db().jetton_wallet().get_opt(&address).await? {
-            if !wallet.is_legit {
+            if !wallet.is_legit && wallet.owner_address != TonAddress::ZERO.to_string() {
                 return Ok(None);
             }
         };
@@ -228,7 +227,7 @@ impl JettonHandler {
             false
         } else {
             matches!(
-                self.emulate_get_wallet_address(&master_state, &wallet_data.owner.to_string(), key_block_seqno, mc_seqno).await?,
+                self.emulate_get_wallet_address(&master_state, &wallet_data.owner, key_block_seqno, mc_seqno).await?,
                 Some(addr) if addr.to_string().as_str() == account_with_code.address
             )
         };
@@ -366,7 +365,7 @@ impl JettonHandler {
     async fn emulate_get_wallet_address(
         &self,
         master_state: &DBAccount,
-        owner_addr: &str,
+        owner_addr: &TonAddress,
         key_seqno: u32,
         mc_seqno: u32,
     ) -> Result<Option<TonAddress>> {
@@ -377,7 +376,7 @@ impl JettonHandler {
             .await?;
 
         let mut stack = TVMStack::default();
-        stack.push_cell_slice(TonAddress::from_str(owner_addr)?.to_cell()?);
+        stack.push_cell_slice(owner_addr.to_msg_address_int().to_cell()?);
 
         let master_address = &master_state.address;
         let emulation_result = match self
