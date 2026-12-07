@@ -4474,7 +4474,7 @@ dependencies = [
 
 [[package]]
 name = "tongrid_account_handler"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -4502,7 +4502,7 @@ dependencies = [
 
 [[package]]
 name = "tongrid_api_grpc_service_v3"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -4535,7 +4535,7 @@ dependencies = [
 
 [[package]]
 name = "tongrid_backup_handler"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -4564,7 +4564,7 @@ dependencies = [
 
 [[package]]
 name = "tongrid_block_handler"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -4593,7 +4593,7 @@ dependencies = [
 
 [[package]]
 name = "tongrid_classifier_handler"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -4619,7 +4619,7 @@ dependencies = [
 
 [[package]]
 name = "tongrid_client"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "derive_setters",
@@ -4638,7 +4638,7 @@ dependencies = [
 
 [[package]]
 name = "tongrid_core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "config",
@@ -4650,7 +4650,7 @@ dependencies = [
 
 [[package]]
 name = "tongrid_db"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -4684,7 +4684,7 @@ dependencies = [
 
 [[package]]
 name = "tongrid_grpc_server"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "bytes",
@@ -4710,7 +4710,7 @@ dependencies = [
 
 [[package]]
 name = "tongrid_jetton_handler"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -4731,7 +4731,7 @@ dependencies = [
 
 [[package]]
 name = "tongrid_lib"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -4762,7 +4762,7 @@ dependencies = [
 
 [[package]]
 name = "tongrid_mem_store"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "log",
@@ -4780,7 +4780,7 @@ dependencies = [
 
 [[package]]
 name = "tongrid_proto"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "derive_setters",
  "prost",
@@ -4793,7 +4793,7 @@ dependencies = [
 
 [[package]]
 name = "tongrid_tda"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "futures-util",
@@ -4812,7 +4812,7 @@ dependencies = [
 
 [[package]]
 name = "tongrid_test_utils"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "fs2",
@@ -4825,7 +4825,7 @@ dependencies = [
 
 [[package]]
 name = "tongrid_ton"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "async-recursion",
@@ -4850,7 +4850,7 @@ dependencies = [
 
 [[package]]
 name = "tongrid_verifier_handler"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "async-trait",

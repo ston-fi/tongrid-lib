@@ -22,7 +22,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 rust-version = "1.95.0"
 license = "Apache-2.0"
@@ -32,13 +32,13 @@ publish = false
 
 [workspace.dependencies]
 # Internal
-tongrid_core = { path = "crates/common/core", version = "0.2.0" }
-tongrid_test_utils = { path = "crates/common/test_utils", version = "0.2.0" }
-tongrid_tda = { path = "crates/common/tda", version = "0.2.0" }
-tongrid_ton = { path = "crates/common/ton", version = "0.2.0" }
-tongrid_db = { path = "crates/common/db", version = "0.2.0" }
-tongrid_proto = { path = "crates/public/tongrid_proto", version = "0.2.0" }
-tongrid_mem_store = { path = "crates/api/mem_store", version = "0.2.0" }
+tongrid_core = { path = "crates/common/core", version = "0.2.1" }
+tongrid_test_utils = { path = "crates/common/test_utils", version = "0.2.1" }
+tongrid_tda = { path = "crates/common/tda", version = "0.2.1" }
+tongrid_ton = { path = "crates/common/ton", version = "0.2.1" }
+tongrid_db = { path = "crates/common/db", version = "0.2.1" }
+tongrid_proto = { path = "crates/public/tongrid_proto", version = "0.2.1" }
+tongrid_mem_store = { path = "crates/api/mem_store", version = "0.2.1" }
 
 # External
 
