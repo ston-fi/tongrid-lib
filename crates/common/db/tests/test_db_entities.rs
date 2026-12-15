@@ -15,9 +15,12 @@ use tongrid_db::entity::tvm_code_traits::tvm_code_traits::TvmCodeTraits;
 use tongrid_db::entity::tx::tx_key::DB_TX_KEY_ZERO;
 use tongrid_db::entity::TxKeyLookup;
 use tongrid_db::entity::{account::db_account::DBAccount, msg_txs::msg_txs::MsgTxs, DBTx, DBTxKey};
-use tongrid_db::paginator::LTPage;
+use tongrid_db::paginator::{LTPage, LTPageLoader, LTPaginator};
 use tongrid_db::test_support::init_test_db;
-use tongrid_proto::v3::ContractTrait;
+use tongrid_proto::v3::{
+    tx_pagination_params::Range, ContractTrait, LtRange, McSeqnoRange, TxPaginationParams,
+    UtimeRange,
+};
 use tongrid_test_utils::ton::make_db_ton_hash;
 
 // works only for entities which doesn't affect other entities
@@ -113,6 +116,23 @@ async fn assert_block_shard(db: &DB) -> anyhow::Result<()> {
     Ok(())
 }
 
+struct TransactionPage;
+
+#[async_trait::async_trait]
+impl LTPageLoader for TransactionPage {
+    type EntityWithLT = DBTx;
+
+    async fn load_page_sorted(db: &DB, address: &str, page: &LTPage) -> anyhow::Result<Vec<DBTx>> {
+        db.tx()
+            .lookup_many(TxKeyLookup::address_lt_range(address, page))
+            .await
+    }
+
+    fn read_lt(tx: &DBTx) -> u64 {
+        tx.tx_lt
+    }
+}
+
 async fn assert_transaction(db: &DB) -> anyhow::Result<()> {
     let mut my_txs = vec![];
     for utime in [10, 20, 30] {
@@ -188,6 +208,48 @@ async fn assert_transaction(db: &DB) -> anyhow::Result<()> {
     assert_eq!(&db.tx().lookup(lookup_key).await?, &my_txs[2]);
     let lookup_key = TxKeyLookup::address_latest(address, u32::MAX);
     assert_eq!(&db.tx().lookup(lookup_key).await?, &my_txs[2]);
+
+    for order_desc in [false, true] {
+        for range in [
+            None,
+            Some(Range::LtRange(LtRange {
+                from_lt: 0,
+                to_lt: 3000,
+            })),
+            Some(Range::McSeqnoRange(McSeqnoRange {
+                from_mc_seqno: 0,
+                to_mc_seqno: 10,
+            })),
+            Some(Range::UtimeRange(UtimeRange {
+                from_utime: 0,
+                to_utime: 30,
+            })),
+        ] {
+            let params = TxPaginationParams {
+                range,
+                limit: 1,
+                order_desc: Some(order_desc),
+            };
+            for (account, seqno) in [("no_history", 10), (address.as_str(), 9)] {
+                let mut paginator = LTPaginator::<TransactionPage>::new(
+                    db.clone(),
+                    account.into(),
+                    seqno,
+                    Some(&params),
+                )
+                .await?;
+                assert!(paginator.load_page().await?.is_empty());
+                assert_eq!(paginator.next_page_proto(), None);
+            }
+
+            let mut paginator =
+                LTPaginator::<TransactionPage>::new(db.clone(), address.clone(), 10, Some(&params))
+                    .await?;
+            let expected = if order_desc { &my_txs[2] } else { &my_txs[0] };
+            assert_eq!(paginator.load_page().await?, std::slice::from_ref(expected));
+            assert!(paginator.next_page_proto().is_some());
+        }
+    }
 
     // TxKeyLookup::AddressLTRange
     let mut lt_page = LTPage {

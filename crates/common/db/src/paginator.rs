@@ -21,7 +21,7 @@ pub trait LTPageLoader: Send + Sync {
 }
 
 pub struct LTPaginator<T: LTPageLoader> {
-    // None if provided in PaginationParams Range doesn't contain any txs
+    // None when the address has no synced history or the requested range is empty.
     cur_page: Option<LTPage>,
     next_page: Option<LTPage>,
     db: DB,
@@ -74,17 +74,16 @@ impl<T: LTPageLoader> LTPaginator<T> {
         proto_page_params: Option<&TxPaginationParams>,
     ) -> Result<Self> {
         let Some(proto_page_params) = proto_page_params else {
-            return Ok(Self {
-                cur_page: Some(LTPage::default()),
-                next_page: Some(LTPage::default()),
-                db,
-                address,
-                phantom_data: Default::default(),
-            });
+            return Ok(Self::from_page(db, address, Some(LTPage::default())));
         };
 
-        let wait_mc_seqno_lookup = TxKeyLookup::address_latest(&address, wait_mc_seqno);
-        let wait_mc_seqno_tx = db.tx_lite().lookup(wait_mc_seqno_lookup).await?;
+        let Some(wait_mc_seqno_tx) = db
+            .tx_lite()
+            .lookup_latest_key(&address, wait_mc_seqno)
+            .await?
+        else {
+            return Ok(Self::from_page(db, address, None));
+        };
 
         let range = proto_page_params
             .range
@@ -125,13 +124,17 @@ impl<T: LTPageLoader> LTPaginator<T> {
             order_desc: proto_page_params.order_desc.unwrap_or_default(),
         });
 
-        Ok(Self {
+        Ok(Self::from_page(db, address, cur_page))
+    }
+
+    fn from_page(db: DB, address: String, cur_page: Option<LTPage>) -> Self {
+        Self {
             db,
             address,
             cur_page,
             next_page: cur_page,
             phantom_data: Default::default(),
-        })
+        }
     }
 
     /// Second call will load the same page again
