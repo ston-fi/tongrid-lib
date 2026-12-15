@@ -1,7 +1,9 @@
 use crate::services::emulation::tree_emul_args_provider::TreeEmulArgsProviderScylla;
 use crate::services::emulation::tx_tree_emulator::{TxTreeEmulResult, TxTreeEmulator};
 use crate::tx_tree::{get_next_txs, get_prev_txs, RequestedTxInfo, TxTree};
-use crate::utils::{get_tx_by_query, make_tx_key_lookup, normalize_address, ResponseWithWaitTime};
+use crate::utils::{
+    get_tx_by_query, lookup_tx, make_tx_key_lookup, normalize_address, ResponseWithWaitTime,
+};
 use crate::{context::ServiceContext, error::GrpcServiceError};
 use anyhow::Result;
 use futures::future::try_join_all;
@@ -134,17 +136,11 @@ impl TxService {
             GrpcServiceError::InvalidArgument("address_lt is required".to_string())
         })?;
 
-        let db_tx = self
-            .ctx
-            .tda
-            .db()
-            .tx()
-            .lookup(TxKeyLookup::address_lt(
-                &normalize_address(&address_lt.address)?,
-                address_lt.lt,
-            ))
-            .await
-            .map_err(|e| GrpcServiceError::NotFound(e.to_string()))?;
+        let db_tx = lookup_tx(
+            self.ctx.tda.db(),
+            TxKeyLookup::address_lt(&normalize_address(&address_lt.address)?, address_lt.lt),
+        )
+        .await?;
 
         let tx_proto = self.serialize_tx(&db_tx, &tx_rsp_params).await?;
 
@@ -221,17 +217,11 @@ impl TxService {
             .tx_id
             .ok_or_else(|| GrpcServiceError::InvalidArgument("tx_id is required".to_string()))?;
 
-        let tx = self
-            .ctx
-            .tda
-            .db()
-            .tx()
-            .lookup(TxKeyLookup::address_lt(
-                &normalize_address(&tx_id.address)?,
-                tx_id.lt,
-            ))
-            .await
-            .map_err(|e| GrpcServiceError::NotFound(e.to_string()))?;
+        let tx = lookup_tx(
+            self.ctx.tda.db(),
+            TxKeyLookup::address_lt(&normalize_address(&tx_id.address)?, tx_id.lt),
+        )
+        .await?;
         let tx_hash = tx.tx_hash;
         let tx_lt = tx.tx_lt;
 
@@ -360,17 +350,11 @@ impl TxService {
             .tx_id
             .ok_or_else(|| GrpcServiceError::InvalidArgument("tx_id is required".to_string()))?;
 
-        let requested_tx = self
-            .ctx
-            .tda
-            .db()
-            .tx()
-            .lookup(TxKeyLookup::address_lt(
-                &normalize_address(&tx_id.address)?,
-                tx_id.lt,
-            ))
-            .await
-            .map_err(|e| GrpcServiceError::NotFound(e.to_string()))?;
+        let requested_tx = lookup_tx(
+            self.ctx.tda.db(),
+            TxKeyLookup::address_lt(&normalize_address(&tx_id.address)?, tx_id.lt),
+        )
+        .await?;
 
         let initial_tx = if self.ctx.config.tx_service.get_initial_tx_from_tx_chain {
             self.get_initial_tx_from_prev_txs(requested_tx).await?
@@ -431,16 +415,11 @@ impl TxService {
         let futures = ongoing_txs
             .into_iter()
             .map(|ongoing_tx| async move {
-                self.ctx
-                    .tda
-                    .db()
-                    .tx()
-                    .lookup(TxKeyLookup::address_lt(
-                        &ongoing_tx.address,
-                        ongoing_tx.tx_lt,
-                    ))
-                    .await
-                    .map_err(|e| GrpcServiceError::NotFound(e.to_string()))
+                lookup_tx(
+                    self.ctx.tda.db(),
+                    TxKeyLookup::address_lt(&ongoing_tx.address, ongoing_tx.tx_lt),
+                )
+                .await
             })
             .collect::<Vec<_>>();
         let db_txs = try_join_all(futures).await?;
@@ -460,14 +439,11 @@ impl TxService {
         req.address = normalize_address(&req.address)?;
         let tx_rsp_params = req.tx_response_params.unwrap_or_default();
 
-        let db_tx = self
-            .ctx
-            .tda
-            .db()
-            .tx()
-            .lookup(TxKeyLookup::address_latest(&req.address, req.mc_seqno))
-            .await
-            .map_err(|e| GrpcServiceError::NotFound(e.to_string()))?;
+        let db_tx = lookup_tx(
+            self.ctx.tda.db(),
+            TxKeyLookup::address_latest(&req.address, req.mc_seqno),
+        )
+        .await?;
         let tx_proto = self.serialize_tx(&db_tx, &tx_rsp_params).await?;
 
         Ok(ResponseWithWaitTime {

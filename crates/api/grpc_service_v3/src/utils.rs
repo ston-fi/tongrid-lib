@@ -92,6 +92,16 @@ fn filter_tx(
     Ok(())
 }
 
+pub(crate) async fn lookup_tx(
+    db: &DB,
+    lookup_key: TxKeyLookup<'_>,
+) -> Result<DBTx, GrpcServiceError> {
+    db.tx()
+        .lookup_opt(lookup_key)
+        .await?
+        .ok_or_else(|| GrpcServiceError::NotFound(format!("Tx not found for key: {lookup_key:?}")))
+}
+
 pub async fn get_tx_by_query(
     db: &DB,
     tx_query_value: &tx_query::Value,
@@ -107,23 +117,17 @@ pub async fn get_tx_by_query(
     let lookup_key = make_tx_key_lookup(tx_query_value, tx_query_address, from_utime)?;
 
     let tx = if let QueryId(_) = tx_query_value {
-        let txs = db
-            .tx()
+        db.tx()
             .lookup_many(lookup_key)
-            .await
-            .map_err(|x| GrpcServiceError::NotFound(x.to_string()))?;
-
-        txs.into_iter()
+            .await?
+            .into_iter()
             .filter(|tx| tx.mc_seqno <= mc_seqno)
             .max_by_key(|tx| (tx.tx_utime, tx.mc_seqno, tx.tx_lt))
             .ok_or_else(|| {
                 GrpcServiceError::NotFound(format!("Tx not found for key: {lookup_key:?}"))
             })?
     } else {
-        db.tx()
-            .lookup(lookup_key)
-            .await
-            .map_err(|x| GrpcServiceError::NotFound(x.to_string()))?
+        lookup_tx(db, lookup_key).await?
     };
 
     filter_tx(&tx, tx_query_address, from_utime, mc_seqno)?;
