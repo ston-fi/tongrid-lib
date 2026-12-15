@@ -43,6 +43,15 @@ workers; after body EOF the layer owns forwarding through completion or timeout.
 S3 prefetches are cancelled when replaced, discarded, or when their owner or
 waiting read is dropped.
 
+## Transaction lookups
+
+With pagination parameters, an address with no transaction at or below the fully
+synced block has an empty history. `GetTxsByAddress` and `GetBalanceHistory`
+return an empty list without a continuation cursor. Single-transaction lookups
+such as `GetLastTxAtMCSeqno` return `NOT_FOUND` for a missing transaction.
+Database read failures propagate as `INTERNAL`, including in `QueryTxs` and
+transaction-based emulation.
+
 ## Message broadcast
 
 The open `tongrid_ton::ton_msg_sender::TonMsgSender: Send + Sync` interface uses
